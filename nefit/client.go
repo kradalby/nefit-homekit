@@ -298,6 +298,8 @@ func (c *Client) handleNefitEvent(uri string, _ any) {
 
 // publishStateUpdate converts Nefit status to our event format and publishes it.
 func (c *Client) publishStateUpdate(status types.Status, force bool) {
+	recordStatus(status)
+
 	// Determine if heating is active
 	heatingActive := slices.Contains(heatingBoilerStates, status.BoilerIndicator)
 

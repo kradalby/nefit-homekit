@@ -15,6 +15,7 @@ import (
 	nefitclient "github.com/kradalby/nefit-go/client"
 
 	"github.com/kradalby/nefit-go/types"
+	"github.com/prometheus/client_golang/prometheus/testutil"
 	"tailscale.com/util/eventbus"
 
 	"github.com/kradalby/nefit-homekit/config"
@@ -771,4 +772,29 @@ func TestCloseDuringDialEndsDisconnected(t *testing.T) {
 			t.Fatalf("statuses = %v, want connecting then disconnected", got)
 		}
 	})
+}
+
+// Gas use only makes sense next to what the boiler was doing and how warm the
+// house was, so both reach Prometheus. One boiler state is 1 at a time.
+func TestPublishStateUpdateRecordsMetrics(t *testing.T) {
+	client, _, cleanup := newTestClient(t)
+	defer cleanup()
+
+	client.publishStateUpdate(types.Status{InHouseTemp: 20.5, TempSetpoint: 21, BoilerIndicator: "central heating"}, false)
+
+	if got := testutil.ToFloat64(temperature.WithLabelValues("indoor")); got != 20.5 {
+		t.Errorf("indoor = %v, want 20.5", got)
+	}
+	if got := testutil.ToFloat64(temperature.WithLabelValues("setpoint")); got != 21 {
+		t.Errorf("setpoint = %v, want 21", got)
+	}
+	if got := testutil.ToFloat64(boilerState.WithLabelValues("central heating")); got != 1 {
+		t.Errorf("central heating = %v, want 1", got)
+	}
+
+	client.publishStateUpdate(types.Status{BoilerIndicator: "hot water"}, false)
+
+	if got := testutil.CollectAndCount(boilerState); got != 1 {
+		t.Errorf("%d boiler states set, want only the current one", got)
+	}
 }

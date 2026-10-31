@@ -50,7 +50,7 @@
           root = ./.;
           pname = "nefit-homekit";
           version = "0.1.0";
-          vendorHash = "sha256-JPDhLHMj5NouqorhwH5sSMajX1NbCKNrMfbp5CBuCkk=";
+          vendorHash = "sha256-rIj9fsDI4QHZTtdpcQall3uDFDMJjUmJHEXzUZwpIcM=";
           goPkg = go;
           # web/server.go embeds web/static/app.js.
           embedDirs = [ (./. + "/web/static") ];
