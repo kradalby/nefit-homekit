@@ -1,0 +1,22 @@
+# tack pins; `tack update` moves them, nix reads pins.lock.json.
+[tack]
+recomposable = true
+
+[shorturls]
+gh = "github:{path}"
+kra = "gh:kradalby/{path}"
+
+# Share one copy of these at every depth (kranix's own inputs).
+[all_follow]
+nixpkgs = "nixpkgs"
+flake-utils = "flake-utils"
+systems = "flake-utils/systems"
+
+[inputs.nixpkgs]
+url = "gh:NixOS/nixpkgs/nixpkgs-unstable"
+
+[inputs.flake-utils]
+url = "gh:numtide/flake-utils"
+
+[inputs.kranix]
+url = "kra:kranix"

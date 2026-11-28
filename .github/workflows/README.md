@@ -105,7 +105,7 @@ Add to README.md:
 ### Build failures
 
 - Check Nix cache is accessible
-- Verify flake.lock is committed
+- Verify .tack/pins.lock.json is committed
 - Review build logs in Actions tab
 
 ### Test failures
