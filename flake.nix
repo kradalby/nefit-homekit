@@ -1,20 +1,14 @@
 {
   description = "Nefit Easy HomeKit Bridge";
 
-  inputs = {
-    nixpkgs.url = "nixpkgs/nixpkgs-unstable";
-    flake-utils.url = "github:numtide/flake-utils";
-    flake-checks.url = "github:kradalby/flake-checks";
-    flake-checks.inputs.nixpkgs.follows = "nixpkgs";
-  };
-
+  # Inputs are tack pins (.tack/pins.toml); `tack update` moves them.
   outputs =
-    {
-      self,
-      nixpkgs,
-      flake-utils,
-      flake-checks,
-    }:
+    { self, ... }@args:
+    let
+      inputs = (import ./.tack) { overrides = args.tackOverrides or { }; };
+      inherit (inputs) nixpkgs flake-utils;
+      kn = inputs.kranix.lib;
+    in
     # eachDefaultSystem still lists x86_64-darwin, which nixpkgs 26.11 dropped:
     # evaluating any output for it throws.
     flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" "aarch64-darwin" ] (
@@ -40,7 +34,6 @@
             })
           ];
         };
-        fc = flake-checks.lib;
 
         # Go version - track the latest release (go.mod says 1.27.0).
         go = pkgs.go_latest;
@@ -135,19 +128,19 @@
         };
 
         # Package output
-        packages.default = fc.goBuild common;
+        packages.default = kn.goBuild common;
 
         packages.nefit-homekit = self.packages.${system}.default;
 
-        formatter = fc.formatter common;
+        formatter = kn.formatter common;
 
-        # Gate checks via the shared flake-checks library, merged with the
+        # Gate checks via the shared kranix library, merged with the
         # NixOS VM tests (gated to manual dispatch in CI).
         checks = {
-          build = fc.goBuild common;
-          gotest = fc.goTest common;
-          golangci-lint = fc.goLint common;
-          formatting = fc.goFormat common;
+          build = kn.goBuild common;
+          gotest = kn.goTest common;
+          golangci-lint = kn.goLint common;
+          formatting = kn.goFormat common;
         }
         // {
           module-test = import ./nix/test.nix {
