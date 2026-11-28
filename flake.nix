@@ -1,69 +1,63 @@
 {
   description = "Nefit Easy HomeKit Bridge";
 
-  # Inputs are tack pins (.tack/pins.toml); `tack update` moves them.
+  # Inputs are tack pins (.tack/pins.toml); `tack update` moves them. These
+  # placeholders only let plain flakes `follows` them (manic-systems/tack#260).
+  inputs = {
+    empty = {
+      url = "file+https://raw.githubusercontent.com/NixOS/nixpkgs/619c39f6eac5d1ed6b8f073a9414baf7034b2356/nixos/tests/empty-file";
+      flake = false;
+    };
+    nixpkgs.follows = "empty";
+    go.follows = "empty";
+    flake-utils.follows = "empty";
+  };
+
   outputs =
     { self, ... }@args:
     let
-      inputs = (import ./.tack) { overrides = args.tackOverrides or { }; };
+      inputs = (import ./.tack) {
+        overrides = args.tackOverrides or { };
+        flakeInputs = args;
+      };
       inherit (inputs) nixpkgs flake-utils;
       kn = inputs.kranix.lib;
+
+      callApp = pkgs: kn.callGoApp pkgs inputs.go ./package.nix { };
+
+      common = {
+        root = ./.;
+        pname = "nefit-homekit";
+        vendorHash = "sha256-rIj9fsDI4QHZTtdpcQall3uDFDMJjUmJHEXzUZwpIcM=";
+        goSource = inputs.go;
+        # web/server.go embeds web/static/app.js.
+        embedDirs = [ (./. + "/web/static") ];
+      };
     in
     # eachDefaultSystem still lists x86_64-darwin, which nixpkgs 26.11 dropped:
     # evaluating any output for it throws.
     flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" "aarch64-darwin" ] (
       system:
       let
-        pkgs = import nixpkgs {
-          inherit system;
-          overlays = [
-            (_: prev: {
-              # goimports/gofumpt ship wrapped with a `go` on PATH. That `go`
-              # must be at least the go.mod directive, or GOTOOLCHAIN=auto
-              # tries to fetch a toolchain from inside the network-less
-              # treefmt sandbox. golangci-lint already tracks go_latest
-              # upstream, so it needs no override.
-              gotools = prev.gotools.override {
-                buildGoModule = prev.buildGoLatestModule;
-                go = prev.go_latest;
-              };
-              # gofumpt takes no `go` argument; buildGoModule carries it.
-              gofumpt = prev.gofumpt.override {
-                buildGoModule = prev.buildGoLatestModule;
-              };
-            })
-          ];
-        };
-
-        # Go version - track the latest release (go.mod says 1.27.0).
-        go = pkgs.go_latest;
-
-        common = {
+        pkgs = nixpkgs.legacyPackages.${system};
+        c = common // {
           inherit pkgs;
-          root = ./.;
-          pname = "nefit-homekit";
-          version = "0.1.0";
-          vendorHash = "sha256-rIj9fsDI4QHZTtdpcQall3uDFDMJjUmJHEXzUZwpIcM=";
-          goPkg = go;
-          # web/server.go embeds web/static/app.js.
-          embedDirs = [ (./. + "/web/static") ];
+          package = callApp pkgs;
         };
-
+        devTools = kn.goDevTools c;
+        inherit (devTools) go;
       in
       {
-        # Development shell
         devShells.default = pkgs.mkShell {
-          buildInputs = with pkgs; [
-            go
-            golangci-lint
-            gotools # gopls, goimports, etc.
-            delve # debugger
-            entr # file watcher for auto-testing
-            git
-            prek # pre-commit hooks
-            nixfmt # Nix formatter (RFC 166)
-            prettier
-          ];
+          buildInputs =
+            builtins.attrValues devTools
+            ++ (with pkgs; [
+              entr # file watcher for auto-testing
+              git
+              prek # pre-commit hooks
+              nixfmt # Nix formatter (RFC 166)
+              prettier
+            ]);
         };
 
         # Custom apps for common tasks
@@ -87,7 +81,7 @@
               pkgs.writeShellScript "lint" ''
                 set -e
                 echo "🔍 Running golangci-lint..."
-                ${pkgs.golangci-lint}/bin/golangci-lint run ./...
+                ${devTools.golangci-lint}/bin/golangci-lint run ./...
               ''
             );
           };
@@ -127,41 +121,33 @@
           };
         };
 
-        # Package output
-        packages.default = kn.goBuild common;
+        packages.default = callApp pkgs;
 
-        packages.nefit-homekit = self.packages.${system}.default;
-
-        formatter = kn.formatter common;
+        formatter = kn.formatter c;
 
         # Gate checks via the shared kranix library, merged with the
         # NixOS VM tests (gated to manual dispatch in CI).
         checks = {
-          build = kn.goBuild common;
-          gotest = kn.goTest common;
-          golangci-lint = kn.goLint common;
-          formatting = kn.goFormat common;
+          build = callApp pkgs;
+          golangci-lint = kn.goLint c;
+          formatting = kn.goFormat c;
         }
         // {
           module-test = import ./nix/test.nix {
-            inherit pkgs system;
-            inherit self;
+            inherit pkgs self;
           };
 
           integration-test = import ./nix/integration-test.nix {
-            inherit pkgs system;
-            inherit self;
+            inherit pkgs self;
           };
         };
       }
     )
     // {
       # NixOS module
-      nixosModules.default = import ./nix/module.nix;
+      nixosModules.default = import ./nix/module.nix { inherit callApp; };
 
-      # Overlay for adding the package to nixpkgs
-      overlays.default = final: prev: {
-        nefit-homekit = self.packages.${final.system}.default;
-      };
+      # Builds with the consumer's nixpkgs and our Go; exports only the package.
+      overlays.default = final: _: { nefit-homekit = callApp final; };
     };
 }

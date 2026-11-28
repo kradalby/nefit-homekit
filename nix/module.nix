@@ -1,3 +1,5 @@
+# callApp builds the package on the host's pkgs with the flake's pinned Go.
+{ callApp }:
 {
   config,
   lib,
@@ -21,6 +23,8 @@ in
 
     package = mkOption {
       type = types.package;
+      default = callApp pkgs;
+      defaultText = literalMD "nefit-homekit built on the host's nixpkgs with the flake's pinned Go";
       description = "The nefit-homekit package to use.";
     };
 

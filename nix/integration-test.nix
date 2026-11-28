@@ -3,7 +3,6 @@
 
 {
   pkgs,
-  system,
   self,
 }:
 
@@ -32,7 +31,6 @@ pkgs.testers.runNixOSTest {
 
       services.nefit-homekit = {
         enable = true;
-        package = self.packages.${system}.default;
         environmentFile = "/etc/nefit-homekit/test.env";
 
         # Custom ports via the module options (exercised by the test below).
@@ -56,7 +54,6 @@ pkgs.testers.runNixOSTest {
 
       services.nefit-homekit = {
         enable = true;
-        package = self.packages.${system}.default;
         environment = {
           NEFITHK_NEFIT_SERIAL = "minimal-test";
           NEFITHK_NEFIT_ACCESS_KEY = "minimal-key";
