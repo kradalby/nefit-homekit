@@ -142,7 +142,6 @@ Example host configuration:
 
   services.nefit-homekit = {
     enable = true;
-    package = pkgs.nefit-homekit;
     environmentFile = "/etc/nefit-homekit/env";
     dataDir = "/var/lib/nefit-homekit";
 
@@ -172,7 +171,7 @@ Example host configuration:
 
 ```
 services.nefit-homekit.enable             # Enable the service
-services.nefit-homekit.package            # Package derivation (defaults to pkgs.nefit-homekit)
+services.nefit-homekit.package            # Package derivation (defaults to this flake's build on the host's nixpkgs)
 services.nefit-homekit.environmentFile    # Path to file with NEFITHK_* values
 services.nefit-homekit.environment        # Attrset of extra NEFITHK_* overrides
 services.nefit-homekit.bridgeName         # Base name for the HomeKit bridge / default tailnet hostname
