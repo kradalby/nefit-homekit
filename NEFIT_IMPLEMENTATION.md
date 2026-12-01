@@ -19,7 +19,6 @@ Component parity with `tasmota-homekit` keeps maintenance simple:
 - `nefit`: persistent XMPP session that publishes state and handles commands; exposes reconnect hooks and event deduplication.
 - `homekit`: brutella/hap accessories + characteristic logic; consumes state events and emits commands, all guarded with race tests.
 - `web`: kra/web server with elem-go templates, SSE feeds, HTMX handlers, Prometheus metrics, QR codes, eventbus debugger, and Tailscale listener management.
-- `logging`: slog helpers used everywhere (no `fmt.Println`).
 - `nix/`: package, overlay, module, and VM tests shared with other hosts.
 
 Data flow:
@@ -30,7 +29,7 @@ Nefit boiler (XMPP)
    ⇅    events bus
       ├─ homekit package (bridged accessories)
       ├─ web package (kra server, SSE, HTMX, metrics, QR)
-      └─ logging + metrics exporters
+      └─ metrics exporters
 ```
 
 All goroutines register with the eventbus and shut down via context cancellation so `SIGTERM` cleanly drains the runtime.

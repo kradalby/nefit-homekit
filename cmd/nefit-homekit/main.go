@@ -14,7 +14,6 @@ import (
 	"github.com/kradalby/nefit-homekit/config"
 	"github.com/kradalby/nefit-homekit/events"
 	"github.com/kradalby/nefit-homekit/homekit"
-	"github.com/kradalby/nefit-homekit/logging"
 	"github.com/kradalby/nefit-homekit/nefit"
 	"github.com/kradalby/nefit-homekit/web"
 )
@@ -67,11 +66,16 @@ func run() error {
 		return fmt.Errorf("failed to load configuration: %w", err)
 	}
 
-	// Setup logger
-	logger, err := logging.New(cfg.LogLevel, cfg.LogFormat)
-	if err != nil {
-		return fmt.Errorf("failed to setup logger: %w", err)
+	var level slog.Level
+	if err := level.UnmarshalText([]byte(cfg.LogLevel)); err != nil {
+		return fmt.Errorf("parsing log level: %w", err)
 	}
+	opts := &slog.HandlerOptions{Level: level}
+	handler := slog.Handler(slog.NewJSONHandler(os.Stdout, opts))
+	if cfg.LogFormat == "console" {
+		handler = slog.NewTextHandler(os.Stdout, opts)
+	}
+	logger := slog.New(handler)
 
 	logger.Info(
 		"starting nefit-homekit",
