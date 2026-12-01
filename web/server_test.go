@@ -17,6 +17,8 @@ import (
 
 	"tailscale.com/util/eventbus"
 
+	"github.com/kradalby/kra/golden"
+
 	"github.com/kradalby/nefit-homekit/config"
 	"github.com/kradalby/nefit-homekit/events"
 )
@@ -844,4 +846,35 @@ func TestSSESlowClientGetsLatestState(t *testing.T) {
 	waitFor(t, "latest state", func() bool {
 		return strings.Contains(rec.String(), `"current_temperature":30,`)
 	})
+}
+
+func TestPagesGolden(t *testing.T) {
+	bus, err := events.New(testLogger())
+	if err != nil {
+		t.Fatalf("events.New() error = %v", err)
+	}
+	t.Cleanup(func() { _ = bus.Close() })
+
+	server, err := New(newTestConfig(t), testLogger(), bus)
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+	t.Cleanup(func() { _ = server.Close() })
+
+	get := func(h http.HandlerFunc) string {
+		w := httptest.NewRecorder()
+		h(w, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil))
+		return w.Body.String()
+	}
+
+	golden.HTML(t, "index-empty", get(server.handleIndex))
+	golden.HTML(t, "qrcode", get(server.handleQRCode))
+
+	server.updateState(events.StateUpdateEvent{
+		CurrentTemperature: 21.5,
+		TargetTemperature:  22,
+		HeatingActive:      true,
+		Mode:               modeHeat,
+	})
+	golden.HTML(t, "index-heating", get(server.handleIndex))
 }
