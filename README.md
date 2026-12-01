@@ -348,7 +348,6 @@ nefit-homekit/
 ├── nefit/                 # Nefit Easy XMPP client
 ├── homekit/               # HomeKit HAP server
 ├── web/                   # Web interface
-├── logging/               # Structured logging
 ├── nix/                   # NixOS module and tests
 ├── flake.nix              # Development environment
 └── .golangci.yml          # Linter configuration
@@ -380,7 +379,6 @@ Current coverage:
 - `nefit`: All tests passing with race detector
 - `homekit`: All tests passing with race detector
 - `web`: All tests passing with race detector
-- `logging`: 95.0%
 
 ### NixOS Integration Tests
 

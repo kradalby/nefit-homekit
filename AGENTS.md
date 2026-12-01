@@ -21,7 +21,7 @@ nix flake check
 ## Repository Layout Highlights
 
 - `cmd/nefit-homekit`: top-level binary.
-- `config`, `events`, `homekit`, `web`, `nefit`, `logging`: core packages (stay modular but rooted).
+- `config`, `events`, `homekit`, `web`, `nefit`: core packages (stay modular but rooted).
 - `flake.nix`: authoritative devShell, package, and NixOS module definitions.
 - Keep repo-level planning notes up to date, but do not mention them inside documentation files.
 - When running local/dev deployments, suffix bridge/tailscale names with `-dev` (see `.env.example`) so they never collide with production instances.

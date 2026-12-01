@@ -4,13 +4,12 @@ package config
 
 import (
 	"fmt"
+	"log/slog"
 	"net/netip"
 	"os"
 	"time"
 
 	"github.com/Netflix/go-env"
-
-	"github.com/kradalby/nefit-homekit/logging"
 )
 
 const (
@@ -114,23 +113,12 @@ func (c *Config) Validate() error {
 		return fmt.Errorf("XMPP max reconnect wait (%s) must be >= reconnect backoff (%s)", c.XMPPMaxReconnectWait, c.XMPPReconnectBackoff)
 	}
 
-	// Validate log level
-	validLogLevels := map[string]bool{
-		logging.LevelDebug: true,
-		logging.LevelInfo:  true,
-		logging.LevelWarn:  true,
-		logging.LevelError: true,
-	}
-	if !validLogLevels[c.LogLevel] {
-		return fmt.Errorf("invalid log level %q, must be one of: debug, info, warn, error", c.LogLevel)
+	var level slog.Level
+	if err := level.UnmarshalText([]byte(c.LogLevel)); err != nil {
+		return fmt.Errorf("invalid log level: %w", err)
 	}
 
-	// Validate log format
-	validLogFormats := map[string]bool{
-		logging.FormatJSON:    true,
-		logging.FormatConsole: true,
-	}
-	if !validLogFormats[c.LogFormat] {
+	if c.LogFormat != "json" && c.LogFormat != "console" {
 		return fmt.Errorf("invalid log format %q, must be one of: json, console", c.LogFormat)
 	}
 
