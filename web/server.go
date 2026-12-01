@@ -3,7 +3,7 @@ package web
 
 import (
 	"context"
-	_ "embed"
+	"embed"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -18,6 +18,8 @@ import (
 	"github.com/chasefleming/elem-go"
 	"github.com/chasefleming/elem-go/attrs"
 	homekitqr "github.com/kradalby/homekit-qr"
+	"github.com/kradalby/kra/assets"
+	"github.com/kradalby/kra/htmx"
 	"github.com/kradalby/kra/web"
 	"tailscale.com/util/eventbus"
 
@@ -25,8 +27,10 @@ import (
 	"github.com/kradalby/nefit-homekit/events"
 )
 
-//go:embed static/app.js
-var appJS string
+//go:embed static
+var staticFS embed.FS
+
+const htmxJS = "htmx-4.0.2.min.js"
 
 const (
 	modeOff  = "off"
@@ -47,6 +51,7 @@ type Server struct {
 	bus     *events.Bus
 	client  *eventbus.Client
 	kraweb  *web.KraWeb
+	static  *assets.Set
 	ctx     context.Context
 	cancel  context.CancelFunc
 	qrCode  string
@@ -109,6 +114,12 @@ func New(cfg *config.Config, logger *slog.Logger, bus *events.Bus) (*Server, err
 		return nil, fmt.Errorf("failed to generate QR code: %w", err)
 	}
 
+	static, err := assets.New(staticFS, assets.Config{Prefix: "/static/", Roots: []string{"static"}})
+	if err != nil {
+		cancel()
+		return nil, fmt.Errorf("loading static files: %w", err)
+	}
+
 	stdLogger := log.New(os.Stdout, "kraweb: ", log.LstdFlags)
 	kraConfig := web.ServerConfig{
 		Hostname:        cfg.TailscaleHostname,
@@ -145,6 +156,7 @@ func New(cfg *config.Config, logger *slog.Logger, bus *events.Bus) (*Server, err
 		bus:       bus,
 		client:    client,
 		kraweb:    krawebServer,
+		static:    static,
 		ctx:       ctx,
 		cancel:    cancel,
 		qrCode:    qrCodeStr,
@@ -163,7 +175,12 @@ func New(cfg *config.Config, logger *slog.Logger, bus *events.Bus) (*Server, err
 	s.kraweb.Handle("/qrcode", http.HandlerFunc(s.handleQRCode))
 	s.kraweb.Handle("/debug/eventbus", http.HandlerFunc(s.handleEventBusDebug))
 	s.kraweb.Handle("/health", http.HandlerFunc(s.handleHealth))
-	s.kraweb.Handle("/static/app.js", http.HandlerFunc(s.handleStaticJS))
+	s.kraweb.Handle("GET /static/", static.Handler())
+
+	// nil without tsnet.
+	if dh := s.kraweb.DebugHandler(); dh != nil {
+		dh.URL("/debug/eventbus", "EventBus")
+	}
 
 	logger.Info(
 		"web server created",
@@ -402,19 +419,6 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	s.writeBytes(w, []byte(`{"status":"ok"}`))
 }
 
-// handleStaticJS serves the embedded JavaScript file.
-func (s *Server) handleStaticJS(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
-	w.Header().Set("Cache-Control", "public, max-age=3600")
-	w.WriteHeader(http.StatusOK)
-	s.writeBytes(w, []byte(appJS))
-}
-
 // publishConnectionStatus publishes a connection status event.
 func (s *Server) publishConnectionStatus(status events.ConnectionStatus, errMsg string) {
 	event := events.ConnectionStatusEvent{
@@ -567,30 +571,25 @@ func (s *Server) renderThermostatUI(state *events.StateUpdateEvent) string {
 		elem.Div(
 			attrs.Props{attrs.Class: "control-card"},
 			elem.H2(nil, elem.Text("Target Temperature")),
-			elem.Form(
-				attrs.Props{
-					"hx-post":   "/api/temperature",
-					"hx-target": "#response",
-				},
-				elem.Input(attrs.Props{
-					attrs.Type:   "range",
-					attrs.Name:   "temperature",
-					attrs.Min:    "10",
-					attrs.Max:    "30",
-					attrs.Step:   "0.5",
-					attrs.Value:  targetTemp,
-					attrs.ID:     "temp-slider",
-					"hx-trigger": "change",
-				}),
+			elem.Div(
+				nil,
+				// The request sits on the slider: htmx sends from the element
+				// that holds hx-post, so a trigger alone posted nothing.
+				elem.Input(htmx.HX{Post: "/api/temperature", Trigger: "change", Target: "#response"}.Apply(attrs.Props{
+					attrs.Type:  "range",
+					attrs.Name:  "temperature",
+					attrs.Min:   "10",
+					attrs.Max:   "30",
+					attrs.Step:  "0.5",
+					attrs.Value: targetTemp,
+					attrs.ID:    "temp-slider",
+				})),
 				elem.Div(attrs.Props{attrs.Class: "temp-value", attrs.ID: "target-temp"}, elem.Text(targetTemp+"°C")),
 			),
 
 			elem.H2(nil, elem.Text("Mode")),
 			elem.Form(
-				attrs.Props{
-					"hx-post":   "/api/mode",
-					"hx-target": "#response",
-				},
+				htmx.HX{Post: "/api/mode", Target: "#response"}.Apply(nil),
 				elem.Div(
 					attrs.Props{attrs.Class: "mode-buttons"},
 					elem.Button(attrs.Props{
@@ -636,7 +635,7 @@ func (s *Server) renderThermostatUI(state *events.StateUpdateEvent) string {
 			elem.Title(nil, elem.Text(s.thermostatTitle())),
 			elem.Meta(attrs.Props{attrs.Charset: "utf-8"}),
 			elem.Meta(attrs.Props{attrs.Name: "viewport", attrs.Content: "width=device-width, initial-scale=1"}),
-			elem.Script(attrs.Props{attrs.Src: "https://unpkg.com/htmx.org@1.9.10"}),
+			elem.Script(attrs.Props{attrs.Src: s.static.URL(htmxJS)}),
 			elem.Style(nil, elem.Text(s.getCSS())),
 		),
 		elem.Body(
@@ -647,7 +646,7 @@ func (s *Server) renderThermostatUI(state *events.StateUpdateEvent) string {
 			),
 
 			// Load external JavaScript
-			elem.Script(attrs.Props{attrs.Src: "/static/app.js"}),
+			elem.Script(attrs.Props{attrs.Src: s.static.URL("app.js")}),
 		),
 	).Render()
 }

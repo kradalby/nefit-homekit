@@ -4,7 +4,7 @@
 <title>Test Bridge Thermostat</title>
 <meta charset="utf-8">
 <meta content="width=device-width, initial-scale=1" name="viewport">
-<script src="https://unpkg.com/htmx.org@1.9.10">
+<script src="/static/htmx-4.0.2.min.js?v=HASH">
 </script>
 <style>
 		* { margin: 0; padding: 0; box-sizing: border-box; }
@@ -264,10 +264,10 @@
 </div>
 <div class="control-card">
 <h2>Target Temperature</h2>
-<form hx-post="/api/temperature" hx-target="#response">
-<input hx-trigger="change" id="temp-slider" max="30" min="10" name="temperature" step="0.5" type="range" value="20.0">
+<div>
+<input hx-post="/api/temperature" hx-target="#response" hx-trigger="change" id="temp-slider" max="30" min="10" name="temperature" step="0.5" type="range" value="20.0">
 <div class="temp-value" id="target-temp">20.0°C</div>
-</form>
+</div>
 <h2>Mode</h2>
 <form hx-post="/api/mode" hx-target="#response">
 <div class="mode-buttons">
@@ -282,7 +282,7 @@
 <a href="/debug/eventbus">EventBus Debug</a> | <a href="/metrics">Metrics</a>
 </div>
 </div>
-<script src="/static/app.js">
+<script src="/static/app.js?v=HASH">
 </script>
 </body>
 </html>
