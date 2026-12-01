@@ -86,8 +86,6 @@ Workflows use **hestia** (`Mic92/hestia`) to cache the Nix store:
   - No external services required
   - Works seamlessly across workflow runs
 
-A scheduled `gc.yml` workflow garbage-collects the hestia cache daily.
-
 ## Status Badges
 
 Add to README.md:
