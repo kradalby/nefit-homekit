@@ -9,12 +9,12 @@ buildGoModule {
       ./go.mod
       ./go.sum
       (lib.fileset.fileFilter (f: f.hasExt "go") ./.)
-      # web/server.go embeds web/static/app.js.
+      # web/server.go embeds web/static.
       ./web/static
       # Golden pages checked by the build's tests.
       ./web/testdata
     ];
   };
-  vendorHash = "sha256-1kox7KknZwTIqDp5bBIjrkOn5kSjM1XzXwHN+A58M14=";
+  vendorHash = "sha256-h8KVd9bcvB0jYZd61bR4S+AdbbOdcKcv2RXron8OS4o=";
   meta.mainProgram = "nefit-homekit";
 }
