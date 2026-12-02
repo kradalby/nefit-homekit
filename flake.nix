@@ -28,7 +28,7 @@
       common = {
         root = ./.;
         pname = "nefit-homekit";
-        vendorHash = "sha256-h8KVd9bcvB0jYZd61bR4S+AdbbOdcKcv2RXron8OS4o=";
+        vendorHash = "sha256-qHaXFuWiWasSVOPdc9aEsMIxjW+fhx1cwlNnvdHcDmI=";
         goSource = inputs.go;
         # web/server.go embeds web/static.
         embedDirs = [ (./. + "/web/static") ];

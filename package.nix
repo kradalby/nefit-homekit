@@ -15,6 +15,6 @@ buildGoModule {
       ./web/testdata
     ];
   };
-  vendorHash = "sha256-h8KVd9bcvB0jYZd61bR4S+AdbbOdcKcv2RXron8OS4o=";
+  vendorHash = "sha256-qHaXFuWiWasSVOPdc9aEsMIxjW+fhx1cwlNnvdHcDmI=";
   meta.mainProgram = "nefit-homekit";
 }

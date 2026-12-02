@@ -20,6 +20,7 @@ import (
 	homekitqr "github.com/kradalby/homekit-qr"
 	"github.com/kradalby/kra/assets"
 	"github.com/kradalby/kra/htmx"
+	"github.com/kradalby/kra/htmxjs"
 	"github.com/kradalby/kra/web"
 	"tailscale.com/util/eventbus"
 
@@ -29,8 +30,6 @@ import (
 
 //go:embed static
 var staticFS embed.FS
-
-const htmxJS = "htmx-4.0.2.min.js"
 
 const (
 	modeOff  = "off"
@@ -176,6 +175,7 @@ func New(cfg *config.Config, logger *slog.Logger, bus *events.Bus) (*Server, err
 	s.kraweb.Handle("/debug/eventbus", http.HandlerFunc(s.handleEventBusDebug))
 	s.kraweb.Handle("/health", http.HandlerFunc(s.handleHealth))
 	s.kraweb.Handle("GET /static/", static.Handler())
+	s.kraweb.Handle("GET "+htmxjs.Prefix, htmxjs.Handler())
 
 	// nil without tsnet.
 	if dh := s.kraweb.DebugHandler(); dh != nil {
@@ -635,7 +635,7 @@ func (s *Server) renderThermostatUI(state *events.StateUpdateEvent) string {
 			elem.Title(nil, elem.Text(s.thermostatTitle())),
 			elem.Meta(attrs.Props{attrs.Charset: "utf-8"}),
 			elem.Meta(attrs.Props{attrs.Name: "viewport", attrs.Content: "width=device-width, initial-scale=1"}),
-			elem.Script(attrs.Props{attrs.Src: s.static.URL(htmxJS)}),
+			htmxjs.Script(),
 			elem.Style(nil, elem.Text(s.getCSS())),
 		),
 		elem.Body(
