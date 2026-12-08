@@ -410,7 +410,7 @@ See [nix/README.md](nix/README.md) for detailed test documentation.
 
 ## License
 
-MIT
+EUPL-1.2. See [LICENSE](LICENSE).
 
 ## Contributing
 
