@@ -28,8 +28,6 @@ pkgs.testers.runNixOSTest {
 
         # Optional settings
         NEFITHK_HAP_PIN = "03145154";
-        NEFITHK_HAP_PORT = "12345";
-        NEFITHK_WEB_PORT = "8080";
         NEFITHK_LOG_LEVEL = "debug";
         NEFITHK_LOG_FORMAT = "json";
       };

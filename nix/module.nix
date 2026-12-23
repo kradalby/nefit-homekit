@@ -11,6 +11,7 @@ with lib;
 
 let
   cfg = config.services.nefit-homekit;
+  portOf = addr: toInt (last (splitString ":" addr));
   dataDirStr = toString cfg.dataDir;
   hapDir = "${cfg.dataDir}/hap";
   tailscaleDir = "${cfg.dataDir}/tailscale";
@@ -40,8 +41,8 @@ in
         NEFITHK_NEFIT_ACCESS_KEY=your-key
         NEFITHK_NEFIT_PASSWORD=your-password
         NEFITHK_HAP_PIN=03145154
-        NEFITHK_HAP_PORT=12345
-        NEFITHK_WEB_PORT=8080
+        NEFITHK_HAP_ADDR=0.0.0.0:12345
+        NEFITHK_WEB_ADDR=0.0.0.0:8080
         ```
       '';
       example = "/etc/nefit-homekit/env";
@@ -146,42 +147,22 @@ in
       };
     };
 
-    ports = {
-      xmpp = mkOption {
-        type = types.port;
-        default = 5222;
-        description = "Embedded thermostat XMPP listener port.";
-      };
-      hap = mkOption {
-        type = types.port;
-        default = 12345;
-        description = "Port for the HomeKit Accessory Protocol (HAP) server.";
-      };
-
-      web = mkOption {
-        type = types.port;
-        default = 8080;
-        description = "Port for the web interface.";
-      };
+    hapAddr = mkOption {
+      type = types.str;
+      default = "0.0.0.0:12345";
+      description = "Listen address (host:port) for the HomeKit Accessory Protocol (HAP) server.";
     };
 
-    bindAddresses = {
-      xmpp = mkOption {
-        type = types.str;
-        default = "0.0.0.0";
-        description = "Embedded thermostat XMPP listener address.";
-      };
-      hap = mkOption {
-        type = types.str;
-        default = "0.0.0.0";
-        description = "Address to bind the HAP listener to.";
-      };
+    webAddr = mkOption {
+      type = types.str;
+      default = "0.0.0.0:8080";
+      description = "Listen address (host:port) for the web interface.";
+    };
 
-      web = mkOption {
-        type = types.str;
-        default = "0.0.0.0";
-        description = "Address to bind the web listener to.";
-      };
+    xmppAddr = mkOption {
+      type = types.str;
+      default = "0.0.0.0:5222";
+      description = "Listen address (host:port) for the embedded thermostat XMPP server.";
     };
 
     hapPin = mkOption {
@@ -231,8 +212,8 @@ in
       description = ''
         Whether to automatically open the firewall ports for HomeKit and mDNS.
         This opens:
-        - TCP port for HAP (services.nefit-homekit.ports.hap)
-        - TCP port for web interface (services.nefit-homekit.ports.web)
+        - TCP port for HAP (services.nefit-homekit.hapAddr)
+        - TCP port for web interface (services.nefit-homekit.webAddr)
         - UDP port 5353 for mDNS (required for HomeKit discovery)
       '';
     };
@@ -262,11 +243,9 @@ in
             NEFITHK_NEFIT_DEVICE_IP = cfg.nefit.deviceIP;
             NEFITHK_NEFIT_UPSTREAM = cfg.nefit.upstream;
             NEFITHK_NEFIT_UPDATES = cfg.nefit.updates;
-            NEFITHK_NEFIT_XMPP_ADDR = "${cfg.bindAddresses.xmpp}:${toString cfg.ports.xmpp}";
-            NEFITHK_HAP_ADDR = "${cfg.bindAddresses.hap}:${toString cfg.ports.hap}";
-            NEFITHK_WEB_ADDR = "${cfg.bindAddresses.web}:${toString cfg.ports.web}";
-            NEFITHK_HAP_PORT = toString cfg.ports.hap;
-            NEFITHK_WEB_PORT = toString cfg.ports.web;
+            NEFITHK_NEFIT_XMPP_ADDR = cfg.xmppAddr;
+            NEFITHK_HAP_ADDR = cfg.hapAddr;
+            NEFITHK_WEB_ADDR = cfg.webAddr;
             NEFITHK_HAP_PIN = cfg.hapPin;
             NEFITHK_HAP_STORAGE_PATH = hapDir;
             NEFITHK_LOG_LEVEL = cfg.log.level;
@@ -359,10 +338,10 @@ in
     (mkIf cfg.openFirewall {
       networking.firewall = {
         allowedTCPPorts = [
-          cfg.ports.hap
-          cfg.ports.web
+          (portOf cfg.hapAddr)
+          (portOf cfg.webAddr)
         ]
-        ++ lib.optional (cfg.nefit.mode != "cloud") cfg.ports.xmpp;
+        ++ lib.optional (cfg.nefit.mode != "cloud") (portOf cfg.xmppAddr);
         allowedUDPPorts = [
           5353 # mDNS for HomeKit discovery
         ];

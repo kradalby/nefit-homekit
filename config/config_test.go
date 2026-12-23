@@ -82,37 +82,26 @@ func TestLoadConfig(t *testing.T) {
 			errMsg:  "HAP pin must be exactly 8 digits",
 		},
 		{
-			name: "invalid HAP port (too low)",
+			name: "invalid HAP port",
 			envVars: map[string]string{
 				"NEFITHK_NEFIT_SERIAL":     "123456789",
 				"NEFITHK_NEFIT_ACCESS_KEY": "accesskey123",
 				"NEFITHK_NEFIT_PASSWORD":   "password123",
-				"NEFITHK_HAP_PORT":         "0",
+				"NEFITHK_HAP_ADDR":         "0.0.0.0:65536",
 			},
 			wantErr: true,
-			errMsg:  "HAP port must be between",
+			errMsg:  "invalid HAP addr",
 		},
 		{
-			name: "invalid HAP port (too high)",
+			name: "web addr without port",
 			envVars: map[string]string{
 				"NEFITHK_NEFIT_SERIAL":     "123456789",
 				"NEFITHK_NEFIT_ACCESS_KEY": "accesskey123",
 				"NEFITHK_NEFIT_PASSWORD":   "password123",
-				"NEFITHK_HAP_PORT":         "65536",
+				"NEFITHK_WEB_ADDR":         "0.0.0.0",
 			},
 			wantErr: true,
-			errMsg:  "HAP port must be between",
-		},
-		{
-			name: "invalid web port",
-			envVars: map[string]string{
-				"NEFITHK_NEFIT_SERIAL":     "123456789",
-				"NEFITHK_NEFIT_ACCESS_KEY": "accesskey123",
-				"NEFITHK_NEFIT_PASSWORD":   "password123",
-				"NEFITHK_WEB_PORT":         "100000",
-			},
-			wantErr: true,
-			errMsg:  "web port must be between",
+			errMsg:  "invalid web addr",
 		},
 		{
 			name: "invalid log level",
@@ -226,6 +215,26 @@ func TestConfigDefaults(t *testing.T) {
 	}
 }
 
+func TestListenAddrWithoutHost(t *testing.T) {
+	clearEnv(t)
+
+	t.Setenv("NEFITHK_NEFIT_SERIAL", "123456789")
+	t.Setenv("NEFITHK_NEFIT_ACCESS_KEY", "accesskey123")
+	t.Setenv("NEFITHK_NEFIT_PASSWORD", "password123")
+	t.Setenv("NEFITHK_NEFIT_MODE", "offline")
+	t.Setenv("NEFITHK_NEFIT_DEVICE_IP", "127.0.0.1")
+	t.Setenv("NEFITHK_NEFIT_XMPP_ADDR", ":5222")
+	t.Setenv("NEFITHK_WEB_ADDR", ":9999")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() unexpected error = %v", err)
+	}
+	if got := cfg.WebAddrPort().String(); got != "[::]:9999" {
+		t.Errorf("Web addr = %s, want [::]:9999", got)
+	}
+}
+
 func TestBridgeNameTailscaleDefaults(t *testing.T) {
 	clearEnv(t)
 
@@ -318,8 +327,8 @@ func TestValidate_XMPPTimings(t *testing.T) {
 				NefitAccessKey:        "accesskey123",
 				NefitPassword:         "password123",
 				HAPPin:                "00102003",
-				HAPPort:               12345,
-				WebPort:               8080,
+				HAPAddr:               "0.0.0.0:12345",
+				WebAddr:               ":8080",
 				BridgeName:            "bridge-name",
 				TailscaleHostname:     "bridge-name",
 				XMPPKeepaliveInterval: tt.keepalive,

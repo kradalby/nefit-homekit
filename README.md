@@ -80,7 +80,7 @@ EOF
 chmod 600 /etc/nefit-homekit/env
 ```
 
-`NEFITHK_HAP_ADDR` and `NEFITHK_WEB_ADDR` accept Go-style `addr:port` bindings (IPv4, IPv6 in `[::]:1234`, etc.). If omitted, the application composes them from `NEFITHK_*_BIND_ADDRESS` (default `0.0.0.0`) and `NEFITHK_*_PORT` (defaults `12345`/`8080`).
+`NEFITHK_HAP_ADDR` and `NEFITHK_WEB_ADDR` accept Go-style `addr:port` bindings (IPv4, IPv6 in `[::]:1234`, etc.). They default to `0.0.0.0:12345` and `0.0.0.0:8080`.
 
 `NEFITHK_BRIDGE_NAME` controls the HomeKit bridge label as well as the default Tailscale hostname; override `NEFITHK_TAILSCALE_HOSTNAME` only when the tailnet name should diverge. See `.env.example` for a ready-to-copy template that uses `-dev` suffixed names to keep development instances isolated.
 
@@ -90,7 +90,7 @@ See [NEFIT_IMPLEMENTATION.md](NEFIT_IMPLEMENTATION.md) for a detailed descriptio
 
 ### Web Interface & Endpoints
 
-The kra-powered web server listens on `NEFITHK_WEB_BIND_ADDRESS:NEFITHK_WEB_PORT` and exposes the same endpoints locally and over Tailscale:
+The kra-powered web server listens on `NEFITHK_WEB_ADDR` and exposes the same endpoints locally and over Tailscale:
 
 - `/` – Thermostat dashboard rendered with elem-go.
 - `/events` – SSE stream emitting `StateUpdateEvent` JSON.
@@ -145,10 +145,8 @@ Example host configuration:
     environmentFile = "/etc/nefit-homekit/env";
     dataDir = "/var/lib/nefit-homekit";
 
-    ports = {
-      hap = 51826;
-      web = 51827;
-    };
+    hapAddr = "0.0.0.0:51826";
+    webAddr = "0.0.0.0:51827";
 
     tailscale = {
       hostname = "nefit-homekit";
@@ -159,7 +157,7 @@ Example host configuration:
 
     # Extra NEFITHK_* overrides if needed
     environment = {
-      NEFITHK_WEB_BIND_ADDRESS = "0.0.0.0";
+      NEFITHK_XMPP_KEEPALIVE_INTERVAL = "30s";
     };
 
     openFirewall = true;
@@ -175,10 +173,9 @@ services.nefit-homekit.package            # Package derivation (defaults to this
 services.nefit-homekit.environmentFile    # Path to file with NEFITHK_* values
 services.nefit-homekit.environment        # Attrset of extra NEFITHK_* overrides
 services.nefit-homekit.bridgeName         # Base name for the HomeKit bridge / default tailnet hostname
-services.nefit-homekit.ports.hap          # HAP port (default 12345)
-services.nefit-homekit.ports.web          # Web port (default 8080)
-services.nefit-homekit.bindAddresses.hap  # IP address for HAP listener (default 0.0.0.0)
-services.nefit-homekit.bindAddresses.web  # IP address for web listener (default 0.0.0.0)
+services.nefit-homekit.hapAddr            # HAP listen address (default 0.0.0.0:12345)
+services.nefit-homekit.webAddr            # Web listen address (default 0.0.0.0:8080)
+services.nefit-homekit.xmppAddr           # Embedded thermostat XMPP listen address (default 0.0.0.0:5222)
 services.nefit-homekit.hapPin             # HomeKit PIN (8 digits)
 services.nefit-homekit.dataDir            # Root directory for HomeKit + Tailscale state (hap/tailscale subdirs)
 services.nefit-homekit.tailscale.hostname # Tailnet hostname (defaults to bridgeName)
@@ -429,7 +426,7 @@ NEFITHK_NEFIT_UPDATES=allow
 
 Redirect the thermostat's cloud TCP/5222 connection or provide a device-scoped DNS override, and allow only its source IP to reach the listener. For DNS overrides, `NEFITHK_NEFIT_UPSTREAM` can specify a real Bosch IP:port to avoid a forwarding loop. `both` preserves the official app's cloud path; `offline` serves local controls without that path. Time/weather services are forwarded in `both` and remain unresolved offline. Update policy `block` filters configured XMPP update services and update writes, not arbitrary firmware downloads.
 
-The NixOS module exposes `nefit.mode`, `nefit.deviceIP`, `nefit.upstream`, `nefit.updates`, `bindAddresses.xmpp` and `ports.xmpp`. `openFirewall` also opens the XMPP TCP port for embedded modes; restrict it to the device on your network firewall.
+The NixOS module exposes `nefit.mode`, `nefit.deviceIP`, `nefit.upstream`, `nefit.updates` and `xmppAddr`. `openFirewall` also opens the XMPP TCP port for embedded modes; restrict it to the device on your network firewall.
 
 The nefit-go server API is pinned in `go.mod`, so normal builds require no local workspace. To develop both repos together, create an optional Go workspace:
 

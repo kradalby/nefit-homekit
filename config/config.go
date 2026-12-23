@@ -6,17 +6,13 @@ import (
 	"fmt"
 	"log/slog"
 	"net/netip"
-	"os"
+	"strings"
 	"time"
 
 	"github.com/Netflix/go-env"
 )
 
 const (
-	defaultBindAddress = "0.0.0.0"
-	defaultHAPPort     = 12345
-	defaultWebPort     = 8080
-
 	defaultBridgeName = "nefit-homekit"
 )
 
@@ -39,9 +35,7 @@ type Config struct {
 	// HomeKit Configuration
 	HAPPin         string `env:"NEFITHK_HAP_PIN,default=00102003"`
 	HAPStoragePath string `env:"NEFITHK_HAP_STORAGE_PATH,default=/var/lib/nefit-homekit"`
-	HAPAddr        string `env:"NEFITHK_HAP_ADDR"`
-	HAPBindAddress string `env:"NEFITHK_HAP_BIND_ADDRESS,default=0.0.0.0"`
-	HAPPort        int    `env:"NEFITHK_HAP_PORT,default=12345"`
+	HAPAddr        string `env:"NEFITHK_HAP_ADDR,default=0.0.0.0:12345"`
 
 	// Tailscale Configuration
 	TailscaleAuthKey  string `env:"NEFITHK_TAILSCALE_AUTHKEY"`
@@ -49,9 +43,7 @@ type Config struct {
 	TailscaleStateDir string `env:"NEFITHK_TAILSCALE_STATE_DIR"`
 
 	// Web Server Configuration
-	WebAddr        string `env:"NEFITHK_WEB_ADDR"`
-	WebBindAddress string `env:"NEFITHK_WEB_BIND_ADDRESS,default=0.0.0.0"`
-	WebPort        int    `env:"NEFITHK_WEB_PORT,default=8080"`
+	WebAddr string `env:"NEFITHK_WEB_ADDR,default=0.0.0.0:8080"`
 
 	// XMPP Connection Configuration
 	XMPPKeepaliveInterval time.Duration `env:"NEFITHK_XMPP_KEEPALIVE_INTERVAL,default=30s"`
@@ -135,84 +127,38 @@ func (c *Config) applyDerivedDefaults() {
 }
 
 func (c *Config) parseAddrPorts() error {
-	if c.HAPBindAddress == "" {
-		c.HAPBindAddress = defaultBindAddress
+	var err error
+	if c.hapAddr, err = parseListenAddr(c.HAPAddr); err != nil {
+		return fmt.Errorf("invalid HAP addr %q: %w", c.HAPAddr, err)
 	}
-	if c.HAPPort == 0 && !envVarSet("NEFITHK_HAP_PORT") {
-		c.HAPPort = defaultHAPPort
+	if c.webAddr, err = parseListenAddr(c.WebAddr); err != nil {
+		return fmt.Errorf("invalid web addr %q: %w", c.WebAddr, err)
 	}
-	if err := validatePortRange("HAP port", c.HAPPort); err != nil {
-		return err
-	}
-	hapAddr := c.HAPAddr
-	if hapAddr == "" {
-		hapAddr = fmt.Sprintf("%s:%d", c.HAPBindAddress, c.HAPPort)
-	}
-	parsedHAP, err := netip.ParseAddrPort(hapAddr)
-	if err != nil {
-		return fmt.Errorf("invalid HAP addr %q: %w", hapAddr, err)
-	}
-	c.hapAddr = parsedHAP
-
-	if c.WebBindAddress == "" {
-		c.WebBindAddress = defaultBindAddress
-	}
-	if c.WebPort == 0 && !envVarSet("NEFITHK_WEB_PORT") {
-		c.WebPort = defaultWebPort
-	}
-	if err := validatePortRange("web port", c.WebPort); err != nil {
-		return err
-	}
-
-	webAddr := c.WebAddr
-	if webAddr == "" {
-		webAddr = fmt.Sprintf("%s:%d", c.WebBindAddress, c.WebPort)
-	}
-	parsedWeb, err := netip.ParseAddrPort(webAddr)
-	if err != nil {
-		return fmt.Errorf("invalid web addr %q: %w", webAddr, err)
-	}
-	c.webAddr = parsedWeb
-
 	return nil
+}
+
+// parseListenAddr also takes the ":8081" form, which netip rejects.
+func parseListenAddr(addr string) (netip.AddrPort, error) {
+	if strings.HasPrefix(addr, ":") {
+		addr = "[::]" + addr
+	}
+	return netip.ParseAddrPort(addr)
 }
 
 // HAPAddrPort returns the parsed HAP listener address.
 func (c *Config) HAPAddrPort() netip.AddrPort {
-	c.ensureAddrs()
 	return c.hapAddr
 }
 
 // WebAddrPort returns the parsed web listener address.
 func (c *Config) WebAddrPort() netip.AddrPort {
-	c.ensureAddrs()
 	return c.webAddr
-}
-
-func (c *Config) ensureAddrs() {
-	if !c.hapAddr.IsValid() || !c.webAddr.IsValid() {
-		if err := c.parseAddrPorts(); err != nil {
-			panic(fmt.Sprintf("failed to parse listener addresses: %v", err))
-		}
-	}
 }
 
 // SetListenerAddrsForTesting overrides parsed listener addresses.
 func (c *Config) SetListenerAddrsForTesting(hap, web string) {
 	c.hapAddr = netip.MustParseAddrPort(hap)
 	c.webAddr = netip.MustParseAddrPort(web)
-}
-
-func validatePortRange(name string, port int) error {
-	if port < 1 || port > 65535 {
-		return fmt.Errorf("%s must be between 1 and 65535, got %d", name, port)
-	}
-	return nil
-}
-
-func envVarSet(key string) bool {
-	_, ok := os.LookupEnv(key)
-	return ok
 }
 
 func (c *Config) validateNefit() error {
@@ -226,7 +172,7 @@ func (c *Config) validateNefit() error {
 		if _, err := netip.ParseAddr(c.NefitDeviceIP); err != nil {
 			return fmt.Errorf("nefit device IP is required for embedded server mode: %w", err)
 		}
-		if _, err := netip.ParseAddrPort(c.NefitXMPPAddr); err != nil {
+		if _, err := parseListenAddr(c.NefitXMPPAddr); err != nil {
 			return fmt.Errorf("invalid Nefit XMPP addr: %w", err)
 		}
 	}
