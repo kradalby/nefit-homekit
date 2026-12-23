@@ -18,7 +18,7 @@ pkgs.testers.runNixOSTest {
       # are NOT set by the module, so the service only starts if the file is
       # loaded — that is what this node verifies. Ports are owned by the module
       # options below: systemd `Environment=` (from the module) always wins over
-      # `EnvironmentFile=`, so port overrides belong in `ports`, not the file.
+      # `EnvironmentFile=`, so port overrides belong in `hapAddr` and `webAddr`, not the file.
       environment.etc."nefit-homekit/test.env" = {
         text = ''
           NEFITHK_NEFIT_SERIAL=serial-from-file
@@ -34,10 +34,8 @@ pkgs.testers.runNixOSTest {
         environmentFile = "/etc/nefit-homekit/test.env";
 
         # Custom ports via the module options (exercised by the test below).
-        ports = {
-          web = 9090;
-          hap = 54321;
-        };
+        webAddr = ":9090";
+        hapAddr = "[::]:54321";
 
         # Additional env vars that override or supplement the file
         environment = {
