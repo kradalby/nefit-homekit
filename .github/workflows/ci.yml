@@ -2,112 +2,18 @@ name: CI
 
 on:
   push:
-    branches: [main, initial-work]
+    branches:
+      - main
   pull_request:
-    branches: [main]
-  # The NixOS VM tests need a live Bosch backend + real HAP pin, so they only
-  # run on manual dispatch (see the nixos-tests job's if-guard).
-  workflow_dispatch:
 
-# Gate jobs only call `nix build .#checks.<sys>.<name>`, so no `nix develop`
-# default shell is needed. The check logic lives in flake.nix.
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
-  build:
-    name: Build (${{ matrix.system }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            system: x86_64-linux
-          - os: macos-latest
-            system: aarch64-darwin
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: NixOS/nix-installer-action@62c1943b776c509394b550f3f983adc14e9212d6 # v1.0.0
-
-      - uses: Mic92/hestia@dfed9ced335d28978ba74e513939a10db1f71025 # v3.1.0
-
-      - name: build
-        run: nix build -L .#checks.${{ matrix.system }}.build
-
-  golangci-lint:
-    name: Lint (${{ matrix.system }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            system: x86_64-linux
-          - os: macos-latest
-            system: aarch64-darwin
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: NixOS/nix-installer-action@62c1943b776c509394b550f3f983adc14e9212d6 # v1.0.0
-
-      - uses: Mic92/hestia@dfed9ced335d28978ba74e513939a10db1f71025 # v3.1.0
-
-      - name: golangci-lint
-        run: nix build -L .#checks.${{ matrix.system }}.golangci-lint
-
-  formatting:
-    name: Formatting (${{ matrix.system }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            system: x86_64-linux
-          - os: macos-latest
-            system: aarch64-darwin
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: NixOS/nix-installer-action@62c1943b776c509394b550f3f983adc14e9212d6 # v1.0.0
-
-      - uses: Mic92/hestia@dfed9ced335d28978ba74e513939a10db1f71025 # v3.1.0
-
-      - name: formatting
-        run: nix build -L .#checks.${{ matrix.system }}.formatting
-
-  nixos-tests:
-    name: NixOS Tests (${{ matrix.check }})
-    # Boots a VM running the service, which needs a live Bosch backend and a
-    # valid (non-insecure) HAP pin; not reachable in sandboxed push/PR CI.
-    # Run on demand with `gh workflow run CI` once those are available.
-    if: ${{ github.event_name == 'workflow_dispatch' }}
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        check: [module-test, integration-test]
-      fail-fast: false
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: NixOS/nix-installer-action@62c1943b776c509394b550f3f983adc14e9212d6 # v1.0.0
-
-      - uses: Mic92/hestia@dfed9ced335d28978ba74e513939a10db1f71025 # v3.1.0
-
-      - name: Enable KVM permissions
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-
-      - name: Run ${{ matrix.check }}
-        run: nix build -L .#checks.x86_64-linux.${{ matrix.check }}
-        timeout-minutes: 30
-
-      - name: Show logs on failure
-        if: failure()
-        run: |
-          echo "=== Dumping logs ==="
-          find . -name "*.log" -type f -exec echo "--- {} ---" \; -exec cat {} \; || true
+  nix:
+    uses: kradalby/kranix/.github/workflows/flake.yml@main
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    with:
+      systems: x86_64-linux aarch64-linux

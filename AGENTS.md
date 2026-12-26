@@ -27,7 +27,7 @@ nix flake check
 - When running local/dev deployments, suffix bridge/tailscale names with `-dev` (see `.env.example`) so they never collide with production instances.
 - Listener env vars are Go-style `addr:port` pairs (`NEFITHK_{HAP,WEB}_ADDR`). When adding options, keep `hapAddr`, `webAddr` and `xmppAddr` in sync with the module + README.
 - Web/kra server exposes `/`, `/api/{temperature,mode}`, `/events`, `/health`, `/metrics`, `/qrcode`, `/debug/eventbus`; SSE payloads are JSON `StateUpdateEvent` structs consumed by `tasmota-homekit` too.
-- GitHub Actions `ci.yml` runs go tests (coverage + race, Linux/macOS), golangci-lint, `nix build`, `nix flake check --all-systems`, and both NixOS VM tests. Match those locally before pushing.
+- GitHub Actions `ci.yml` builds every flake check, including both NixOS VM tests, every package and the dev shell on Linux. `nix flake check` runs the same checks locally.
 - Flake apps: `nix run .#test`, `.#lint`, `.#test-race`, `.#coverage`—prefer these over make/adhoc scripts.
 
 ## Expectations
