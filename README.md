@@ -251,13 +251,8 @@ nix flake check --all-systems
 
 ## Continuous Integration
 
-`.github/workflows/ci.yml` mirrors the local workflow. Every push and pull request runs:
-
-- `go test -v ./...` with coverage on Linux and macOS
-- `go test -race ./...`
-- `golangci-lint run ./...`
-- `nix build .#nefit-homekit`
-- `nix flake check --all-systems` followed by the VM-based module and integration tests
+`.github/workflows/ci.yml` builds every flake check, package and dev shell for x86_64 and
+aarch64 Linux, with [kranix](https://github.com/kradalby/kranix#ci)'s shared workflow.
 
 Only push when the flake apps succeed locally so GitHub Actions stays green.
 
